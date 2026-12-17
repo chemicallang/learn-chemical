@@ -10,15 +10,21 @@ union IntFloat {
     var f : float
 }
 
-var u = IntFloat { i : 42 }
-// u.f will reinterpret the same bytes as float
+func demo() {
+    var u = IntFloat { i : 42 }
+    unsafe {
+        println(`i = ${u.i}`)
+        // u.f reinterprets the same bytes as float
+    }
 
-// when you try to initialize a union, you must initialize only a single member
-var u2 = IntFloat { i : 234, f : 0.324f } // ❌ error: only a single member can be initialized
+    // when you try to initialize a union, you must initialize only a single member
+    // ❌ error: only a single member can be initialized
+    // var u2 = IntFloat { i : 234, f : 0.324f }
+}
 ```
 
 > [!CAUTION]
-> Accessing a different union member than the one that was set is **undefined behavior**. The compiler does not track which member is active.
+> **Reading** a union member is always `unsafe` (the compiler does not track which member is active), and reading a different member than the one that was set is **undefined behavior**.
 
 ### Unions with Nested Structs
 
@@ -36,29 +42,35 @@ union Storage {
     } sso;
 }
 
-var s : Storage
-s.sso.buffer[0] = 'H'
-s.sso.length = 1
+func demo() {
+    var s : Storage
+    unsafe {
+        s.sso.buffer[0] = 'H'
+        s.sso.length = 1
+    }
+}
 ```
 
 ### Methods on Unions
 
-Unions can have methods just like structs:
+Unions can have methods just like structs. Reading a union member inside a method still needs an `unsafe` boundary:
 
 ```ch
 union IntFloatUnion {
     var a : int
     var b : float
-    
+
     func give_int(&self) : int {
-        return a
+        return unsafe(a)
     }
-    
+
     func give_float(&self) : float {
-        return b
+        return unsafe(b)
     }
 }
 
-var u = IntFloatUnion { a : 12 }
-u.give_int()  // Returns 12
+func demo() {
+    var u = IntFloatUnion { a : 12 }
+    println(`int = ${u.give_int()}`)  // 12
+}
 ```

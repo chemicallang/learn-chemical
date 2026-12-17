@@ -5,26 +5,32 @@ is experimental.
 
 ## Operator Overloading
 
-You can define how symbols like `+`, `-`, `*`, etc., work for your custom structs by implementing interfaces in the `core::ops` namespace.
+You can define how symbols like `+`, `-`, `*`, etc., work for your custom structs by implementing the interfaces in
+the `core::ops` namespace. The module must have `core` in scope (for example `import core` in `chemical.mod`).
 
 ### Example: Vector Addition
 ```ch
-struct Vec2 : core::ops::Add {
+struct Vec2 {
     var x : float
     var y : float
-    
+}
+
+impl core::ops::Add<Vec2> for Vec2 {
     // Implement the Add interface
     func add(&self, rhs : Vec2) : Vec2 {
         return Vec2 { x : self.x + rhs.x, y : self.y + rhs.y }
     }
 }
 
-var v1 = Vec2 { x : 1.0, y : 2.0 }
-var v2 = Vec2 { x : 3.0, y : 4.0 }
-var v3 = v1 + v2 // Automatically calls .add()!
+func demo() {
+    var v1 = Vec2 { x : 1.0f, y : 2.0f }
+    var v2 = Vec2 { x : 3.0f, y : 4.0f }
+    var v3 = v1 + v2 // Automatically calls .add()!
+}
 ```
 
-Available interfaces include `Add`, `Sub`, `Mul`, `Div`, `PartialEq` (`==`), and more.
+Available interfaces include `Add`, `Sub`, `Mul`, `Div`, `PartialEq` (`==`), and more. Most take generic
+parameters, so `Add<Vec2>` means "add another `Vec2` and produce a `Vec2`".
 
 ## Comptime (Compile-time Execution)
 
@@ -43,14 +49,20 @@ comptime if (def.windows) {
 Functions marked `comptime` can be executed by the compiler.
 
 ```ch
-comptime func get_build_date() : *char {
-    return "2026-02-01"
+comptime func answer() : int {
+    return 42
+}
+
+func demo() {
+    var x = answer() // 42
 }
 ```
 
+A public comptime function may only call runtime functions that are marked `@retained`.
+
 ### Comptime Constructors
 
-You can define constructors that run during compilation. These can return struct instances directly or delegate to other constructors using `intrinsics::wrap()`.
+You can define constructors that run during compilation. These can return struct instances directly:
 
 ```ch
 struct Pair {
@@ -64,18 +76,42 @@ struct Pair {
             b : sum / 2
         }
     }
+}
 
-    @make
-    comptime func delegated(use_first : bool) {
-        if (use_first) {
-            return intrinsics::wrap(first())
-        } else {
-            return intrinsics::wrap(second())
-        }
+func demo() {
+    var p = Pair(10)
+    // p.a is 5, p.b is 5
+}
+```
+
+`@expand` marks a comptime function as a template. Instead of being evaluated once by the comptime engine,
+its body is expanded (spliced) at each call site, which lets it forward runtime values such as
+`%runtime<T>` into runtime code.
+
+A comptime constructor can also delegate to a runtime constructor. Either the struct or the delegated
+function must be `@retained` (a constructor function also qualifies):
+
+```ch
+@retained
+struct Counter {
+    var value : int
+
+    @constructor
+    @expand
+    comptime func from_ptr(thing : %runtime<*mut int>) {
+        return actual(thing, 1)
     }
 
-    @make func first() { return { a : 15, b : 15 } }
-    @make func second() { return { a : 20, b :20 } }
+    @constructor
+    func actual(thing : *mut int, inc : int) {
+        return { value : unsafe(*thing) + inc }
+    }
+}
+
+func demo() {
+    var n = 5
+    var c = Counter(&raw mut n)
+    // c.value is 6
 }
 ```
 
@@ -85,10 +121,21 @@ struct Pair {
 - `%runtime<T>`: Represents a value that will only be available at runtime, but can be passed through comptime logic.
 
 ```ch
-@make
-comptime func logger(thing : %runtime<*mut int>) {
-    // Delegate to an actual runtime constructor
-    return intrinsics::wrap(actual_constructor(thing));
+@retained
+struct Logger {
+    var value : int
+
+    @constructor
+    @expand
+    comptime func logger(thing : %runtime<*mut int>) {
+        // Delegate to an actual runtime constructor
+        return actual(thing)
+    }
+
+    @constructor
+    func actual(thing : *mut int) {
+        return { value : unsafe(*thing) }
+    }
 }
 ```
 
@@ -105,21 +152,22 @@ Chemical provides a set of low-level compiler intrinsics via the `intrinsics` na
 | `intrinsics::get_module_scope()`    | Returns the current module's scope path.                                 |
 | `intrinsics::get_target()`          | Returns information about the compilation target.                        |
 | `intrinsics::get_child_fn<T>(name)` | Retrieves a function pointer for a member function by its name (string). |
-| `intrinsics::wrap(call)`            | Wraps a runtime call to be returned from a comptime context.             |
 
 ### Example: Reflection-like Function Access
 
 ```ch
 struct MyAPI {
-    func execute() { printf("Executed!\n") }
+    func execute() { println("Executed!") }
 }
 
 comptime func get_exec_fn() : () => void {
     return intrinsics::get_child_fn<MyAPI>("execute") as () => void
 }
 
-var fn = get_exec_fn()
-fn() // Calls MyAPI.execute
+func demo() {
+    var fn = get_exec_fn()
+    fn() // Calls MyAPI.execute
+}
 ```
 
 ## Attributes (Annotations)
@@ -134,8 +182,7 @@ Attributes provide metadata to the compiler.
 
 ```ch
 @deprecated("Use new_system instead")
-func old_system() { ... }
+func old_system() {
+    println("old")
+}
 ```
-
-
----

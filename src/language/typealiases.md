@@ -6,7 +6,7 @@ Use the `type` keyword to create a new name for an existing type.
 
 ```ch
 type ID = bigint
-type Callback = (int) => void
+type Callback = (value : int) => void
 
 var user_id : ID = 1000
 ```
@@ -16,6 +16,10 @@ var user_id : ID = 1000
 Simplify complex function types:
 
 ```ch
+struct Event {
+    var kind : int
+}
+
 type SimpleFunc = () => int
 type HandlerFunc = (event : *Event) => void
 
@@ -23,7 +27,9 @@ func take_simple_func(simple : SimpleFunc) : int {
     return simple()
 }
 
-take_simple_func(() => 674)  // Returns 674
+func demo() {
+    println(`result = ${take_simple_func(() => 674)}`)  // 674
+}
 ```
 
 ### Conditional Type Aliases
@@ -46,7 +52,7 @@ Type aliases can be defined inside functions:
 func process() {
     const use_32 = true
     type LocalType = if(use_32) u32 else u64
-    
+
     var x : LocalType = 100
 }
 ```

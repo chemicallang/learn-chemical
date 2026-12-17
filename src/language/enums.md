@@ -10,15 +10,18 @@ enum Thing {
     Veg
 }
 
-var t = Thing.Fruit
-if (t == Thing.Fruit) {
-    printf("It's a fruit!\n")
+func demo() {
+    var t = Thing.Fruit
+    if (t == Thing.Fruit) {
+        println("It's a fruit!")
+    }
 }
 ```
 
 ### Underlying Types
 
-Specify a different underlying type for memory efficiency:
+By default an enum's members are `int`. You can declare a different underlying type, which constrains the
+values its members may hold (their range and signedness):
 
 ```ch
 enum Color : u8 {
@@ -33,6 +36,10 @@ enum LargeEnum : ushort {
     Value3
 }
 ```
+
+A member value must fit the underlying type: `enum Bad : u8 { TooBig = 300 }` is a compile error.
+
+This does **not** make the enum smaller in memory: `sizeof(Color)` is still 4.
 
 ### Custom Values
 
@@ -76,7 +83,7 @@ enum MultiNum {
 
 ### Enum Inheritance
 
-Extend an existing enum with new values:
+Extend an existing enum with new values. The inherited enum keeps the base values and continues numbering after them:
 
 ```ch
 enum Thing {
@@ -91,9 +98,10 @@ enum Anything : Thing {
     Garbage    // 4
 }
 
-// Anything has all values from Thing plus its own
-Anything.Fruit     // 0
-Anything.Universe  // 3
+func demo() {
+    var a = Anything.Fruit     // 0
+    var b = Anything.Universe  // 3
+}
 ```
 
 ### Enums in Namespaces
@@ -107,5 +115,7 @@ namespace colors {
     }
 }
 
-var c = colors::favorite.red
+func demo() {
+    var c = colors::favorite.red
+}
 ```
