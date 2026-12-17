@@ -4,15 +4,21 @@ Welcome to Chemical! This guide will help you set up your environment and create
 
 ## 1. Installation
 
-1.  Download the latest compiler for your architecture from the [Releases](https://github.com/chemical-lang/chemical/releases) page.
-2.  Extract the binary to a directory on your machine.
-3.  Open a terminal as Administrator (Windows) or use `sudo` (Linux) and run:
-    
+Download and extract the latest ZIP for your platform from the [Releases](https://github.com/chemicallang/chemical/releases) page.
+
+Then open a terminal as Administrator (Windows) or with `sudo` (Linux), move into the extracted folder and run:
+
 ```bash
 chemical configure
 ```
 
-This automatically sets the `CHEMICAL_HOME` environment variable and adds the compiler to your `PATH`.
+This sets the `CHEMICAL_HOME` environment variable and adds the compiler to your `PATH`.
+
+Finally, verify the installation by checking the version:
+
+```bash
+chemical --version
+```
 
 ## 2. Your First Project
 
@@ -23,8 +29,8 @@ Chemical projects are defined by a `chemical.mod` file. This file tells the comp
 Create a new directory and these two files:
 
 **`chemical.mod`**
-```chmod
-module hello_world
+```ini
+application hello_world
 source "src"
 import std
 ```
@@ -32,37 +38,36 @@ import std
 **`src/main.ch`**
 ```ch
 public func main() : int {
-    printf("Hello, Chemical!\n");
-    return 0;
+    println("Hello, Chemical!")
+    return 0
 }
 ```
 
-##### What's happening in chemical.mod file
+##### What's happening in the chemical.mod file
 
-`source "src"` would add the `src` directory and any file inside it (recursively) that has a .ch extension
+`source "src"` adds the `src` directory and every `.ch` file inside it (recursively) to the build.
 
-`import std` exports printf symbol
+`import std` brings in the Chemical standard library, which provides `println` and the other core types.
 
-##### Where's all the imports
+##### Where are all the imports?
 
-Do not write import statements in files ending with `.ch` extension, Import statements are only valid in `chemical.mod`
-and `build.lab` files.
+Do not write `import` statements in files ending with the `.ch` extension. Import statements are only valid in `chemical.mod` and `build.lab` files. Inside `.ch` files you can still bring type names into scope with `using`, for example `using std::string;`.
 
 ## 3. Building and Running
 
 ```bash
 chemical chemical.mod -o hello.exe
+./hello.exe
 ```
 
 ## 4. Multiple modules
 
-use this in a `chemical.mod` file to import a module that exists locally
+Use this in a `chemical.mod` file to import a module that exists locally:
 
-```chmod
-import "my_mod"
+```ini
+import "./my_mod"
 ```
 
-Notice this time, I added quotes around `my_mod`, this tells the compiler that its a directory. Compiler then looks for a chemical.mod file
-in the directory, at path `my_mod/chemical.mod` and compiles that too.
+The `./` prefix tells the compiler that this is a path relative to the current directory, not a remote package. The compiler looks for a `chemical.mod` (or `build.lab`) file inside `my_mod/` and builds that module too.
 
 ---

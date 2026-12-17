@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0A0A0C">
-    <meta name="description" content="Chemical Programming Language Documentation - A modern systems programming language that compiles to C.">
+    <meta name="description" content="Chemical Programming Language Documentation - A modern systems programming language with C and LLVM backends.">
     <link rel="shortcut icon" href="Favicon256.png" type="image/png">
     <title>Chemical - Documentation</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -324,7 +324,7 @@
                 <div>
                     <div class="kicker">DOCUMENTATION</div>
                     <h1>Learn Chemical.</h1>
-                    <p>A modern systems language that compiles to C &mdash; low-level power,
+                    <p>A modern systems language with C and LLVM backends &mdash; low-level power,
                         a high-level developer experience, and first-class web support.
                         Start from zero and build up.</p>
                     <div class="hero-ctas">
@@ -338,9 +338,9 @@
                         <span class="name">main.ch</span>
                     </div>
                     <pre><code><span class="tok-com">// Your first Chemical program</span>
+<span class="tok-com">// (run inside a module that imports std)</span>
 <span class="tok-kwd">public func</span> <span class="tok-fn">main</span>() : <span class="tok-type">int</span> {
-    <span class="tok-kwd">var</span> message = <span class="tok-str">"Hello, Chemical!"</span>
-    <span class="tok-fn">printf</span>(<span class="tok-str">"%s\n"</span>, message)
+    <span class="tok-fn">println</span>(<span class="tok-str">"Hello, Chemical!"</span>)
     <span class="tok-kwd">return</span> <span class="tok-num">0</span>
 }</code></pre>
                 </div>
@@ -386,7 +386,7 @@
                     <div class="feature">
                         <div class="num">01</div>
                         <h3>Zero-Overhead</h3>
-                        <p>Direct translation to C with full memory control. No garbage collection pauses &mdash; just predictable performance.</p>
+                        <p>Direct translation to C or LLVM with full memory control. No garbage collection pauses &mdash; just predictable performance.</p>
                     </div>
                     <div class="feature">
                         <div class="num">02</div>

@@ -1,6 +1,6 @@
 # Introduction
 
-Chemical is a high-performance, statically typed systems programming language designed for modern developers who value both local systems performance and web-scale interoperability.
+Chemical is a high-performance, statically typed systems programming language for native and web targets. It pairs low-level control with a clean, readable syntax and first-class tooling.
 
 It combines the strictness and power of C/C++ with a cleaner, more readable syntax, and incorporates an "Astro-like" web development model.
 
@@ -8,7 +8,8 @@ It combines the strictness and power of C/C++ with a cleaner, more readable synt
 
 - **No Magic**: Chemical avoids background magic. For example, memory allocation is explicit, giving you full control over performance.
 - **Modern Syntax**: A clean, expression-oriented syntax that reduces boilerplate.
-- **Seamless Interoperability**: Chemical translates directly to C and also has a LLVM backend for performance that is fully functional.
+- **Seamless Interoperability**: Chemical translates directly to C and also has a fully functional LLVM backend for native performance.
+- **Safety by Design**: Strong static typing catches mistakes at compile time, and ownership-based memory safety is being progressively enforced.
 
 ## In This Documentation
 
@@ -24,10 +25,11 @@ This book is organized to take you from a curious beginner to a Chemical expert:
 
 ```ch
 public func main() : int {
-    var message = "Hello, Chemical!"
-    printf("%s\n", message)
+    println("Hello, Chemical!")
     return 0
 }
 ```
+
+This snippet expects a module whose `chemical.mod` imports `std`; a bare `.ch` file cannot resolve `println` on its own. See [Getting Started](getting_started.md) for the minimal project setup.
 
 Ready to dive in? Let's get started!
