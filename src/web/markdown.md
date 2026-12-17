@@ -1,44 +1,50 @@
 # Markdown Integration
 
-Chemical lets you write content using Markdown directly inside your source files using the `#md` macro. This is extremely useful for blogs, documentation, or any text-heavy sections.
+Chemical lets you write content using Markdown directly inside your source files with the `#md` macro. This is useful for blogs, documentation, or any text-heavy section.
 
 ## Using `#md`
 
-Everything inside the `#md` block is converted to valid HTML at compile time. One difference in md is that it doesn't use
-braces, because that would conflict with its content, so we went with C preprocessor like approach.
+Everything between `#md` and `#endmd` is converted to HTML at compile time. Unlike the other macros, `#md` does not use braces (they would collide with Markdown content); it uses a C-preprocessor-like start/end marker instead.
+
+````ch
+public func render_doc(page : &mut HtmlPage) {
+    #md
+
+# This is a Header
+
+You can use **bold**, *italic*, or [links](https://chemical-lang.org).
+
+- List items
+- Work as expected
 
 ```ch
-#md
-
-    # This is a Header
-    
-    You can use **bold**, *italic*, or [links](https://chemical-lang.org).
-    
-    - List items
-    - Work as expected
-    
-    ```ch
-    // Code blocks are also supported!
-    func hello() { printf("hi"); }
-    ```
+// Code blocks are also supported!
+func hello() { printf("hi"); }
+```
 
 #endmd
-```
+}
+````
+
+Keep fenced code blocks at the start of a line. Up to three spaces of indentation still work as a fence; four or more make the block an indented code block instead, which swallows the closing fence and the paragraph after it.
 
 ## Interpolation in Markdown
 
-you can use `${}` to inject Chemical values into your Markdown content before it is converted to HTML.
+Use `${}` to inject Chemical values into your Markdown before it is converted to HTML:
 
 ```ch
-var current_version = "1.2.3"
-
-#md
+public func render_version(page : &mut HtmlPage, current_version : *char) {
+    #md
 
 The current version of our library is **${current_version}**.
 
 #endmd
+}
 ```
 
-To use `#md`, you typically need the `md_cbi` module in your project. It handles the transformation from Markdown syntax to HTML tags.
+> [!NOTE]
+> `#md` interpolation currently handles `*char` values correctly. `std::string` and `std::string_view` can render incorrectly, so pass a `*char` (for example `.data()`) until that is fixed.
+
+To use `#md`, import the `md_cbi` module in your project. It handles the transformation from Markdown syntax to HTML tags.
 
 ---
