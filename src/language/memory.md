@@ -1,33 +1,42 @@
-## Automatic Memory Management
+# Memory
 
 Chemical handles object lifetime through **automatic destructors**.
 
 ### Automatic Destructors
-When a struct variable goes out of scope, the compiler automatically calls its destructor if one is defined (via `@delete`).
+When a value goes out of scope, the compiler automatically calls its destructor if the type defines one with `@delete`. The destructor runs exactly once.
 
 ```ch
 struct Resource {
     var data : *mut void
-    
+
     @delete func delete(&mut self) {
-        free(data)
-        printf("Resource freed automatically!\n")
+        unsafe {
+            free(data)
+            printf("Resource freed automatically!\n")
+        }
     }
 }
 
 func process() {
-    var res = Resource { data : malloc(1024) }
-    // ... use res ...
-} // res.delete() is called automatically here
+    unsafe {
+        var res = Resource { data : malloc(1024) }
+        // ... use res ...
+    } // res.delete() is called automatically here
+}
+
+public func main() : int {
+    process()
+    return 0
+}
 ```
 
 ## Move & Copy Semantics
 
-Chemical distinguishes between three categories of types based on their copy and move behavior.
+Chemical decides what happens on assignment from the type itself.
 
-### Non-Movable Types (Bitwise Copy)
+### Plain Types (Bitwise Copy)
 
-Simple structs without any special annotations are copied by value (bitwise copy):
+A struct is copied bit by bit when all of its fields are `Copy` and it has no destructor (no drop glue). Both names stay usable:
 
 ```ch
 struct Point {
@@ -35,52 +44,42 @@ struct Point {
     var y : int
 }
 
-var a = Point { x : 10, y : 20 }
-var b = a  // Bitwise copy, both a and b are usable
-a.x == b.x // true
+public func main() : int {
+    var a = Point { x : 10, y : 20 }
+    var b = a  // Bitwise copy, both a and b are usable
+    if(a.x != b.x) { return 1 }
+    return 0
+}
 ```
 
 ### Movable Types
 
-Structs with a destructor (`@delete`) are **movable**. When assigned, ownership transfers and the original becomes invalid:
+Structs with a destructor (`@delete`) own something, so they are **moved** instead of copied. When assigned, ownership transfers and the original becomes invalid:
 
 ```ch
 struct MoveObj {
     var i : int
-    
+
     @delete
-    func delete(&self) {
-        printf("Deleted!\n")
-    }
+    func delete(&mut self) { }
 }
 
-var a = MoveObj { i : 32 }
-var b = a   // a is MOVED into b, a is now invalid
-// Destructor called once when b goes out of scope
-```
-
-### Copyable Types
-
-Use `@copy` to define explicit copy behavior:
-
-```ch
-struct CopyObj {
-    var i : int
-    
-    @copy
-    func copy(&mut self, other : &self) {
-        i = other.i
-    }
+public func main() : int {
+    var a = MoveObj { i : 32 }
+    var b = a   // a is MOVED into b, a is now invalid
+    // using a here is an error: SAFE-MOVE-001
+    return b.i  // b's destructor runs at the end of main
 }
-
-var a = CopyObj { i : 45 }
-var b = a.copy()  // Explicit copy required
 ```
+
+### Copy Types
+
+`Copy` is a marker interface from `core` (`impl Copy for Pair {}`). It says a type's bits may be duplicated, and generic code can require it with `where T: Copy`. Because `Copy` is defined in `core`, code that names it must import `core` (or `std`, which imports `core`). Primitives, pointers, references and arrays of `Copy` types are already `Copy`. A type with a destructor can never be `Copy`, because two copies would free the same resource. Plain structs already behave as copies on assignment, so the marker mostly matters as a generic bound.
 
 ### Move/Copy Behavior Summary
 
-| Type          | Annotation     | Assignment Behavior              |
+| Type          | Mechanism      | Assignment Behavior              |
 |---------------|----------------|----------------------------------|
-| Non-movable   | None           | Bitwise copy, both usable        |
-| Movable       | `@delete` only | Move ownership, original invalid |
-| Explicit copy | `@copy`        | Must call `.copy()` explicitly   |
+| Plain struct  | None           | Bitwise copy, both usable        |
+| Owning struct | `@delete`      | Move ownership, original invalid |
+| `Copy` type   | `impl Copy`    | Bitwise copy, both usable        |
