@@ -1,88 +1,143 @@
-# std: Core API Reference
+# std: Core API Index
 
-The `std` module provides the foundational building blocks of the Chemical language. It is optimized for high performance and low memory overhead.
+The `std` module provides the foundational building blocks of the Chemical language: containers, strings, formatting and error types. It is optimized for high performance and low memory overhead.
+
+## Library Pages
+
+- [Strings & Views](string.md)
+- [concurrency: Multi-threading](concurrency.md)
+- [fs: File System](fs.md)
+- [json: Data Serialization](json.md)
+- [net & http: Networking](net_http.md)
+- [atomic: Low-level Operations](atomic.md)
+- [interop: C & C++ Integration](interop.md)
 
 ## Containers
 
 ### `std::vector<T>`
-A contiguous, dynamic array.
+A contiguous, dynamic array that grows as needed.
 
-**Key Methods:**
-- `push_back(value)` / `push(value)`: Appends an element, growing the buffer if necessary.
-- `pop_back()`: Removes the last element and calls its destructor.
-- `get(index)`: Returns the element at the specified index.
-- `get_ptr(index)` / `get_ref(index)`: Returns a pointer/reference to the element.
+**Key methods:**
+- `push(value)` / `push_back(value)`: Appends an element, growing the buffer if necessary.
+- `pop() : Option<T>`: Removes and returns the last element. `pop_back()` removes it and discards it.
+- `get(index) : Option<&T>`: The default, non-panicking accessor.
+- `get_mut(index) : Option<&mut T>`: Mutable form of `get`.
+- `get_ptr(index) : *mut T`: Raw pointer, for FFI boundaries.
+- `at(index) : T`: Returns a copy; panics when out of bounds (`T` must be `Copy`).
+- `at_ref(index) : &T` / `at_mut(index) : &mut T`: Panicking reference accessors.
 - `reserve(capacity)`: Pre-allocates memory to avoid repeated reallocations.
-- `clear()`: Removes all elements and calls their destructors.
-- `erase(index)`: Removes an element and shifts subsequent elements.
-- `size()`: Returns the number of elements.
+- `erase(index)` / `remove(index)`: Removes an element and shifts the rest.
+- `clear()`: Removes all elements and runs their destructors.
+- `size()` / `capacity()` / `empty()`.
+
+Use `get` in ordinary code, `at*` when the index is an invariant, and `get_ptr` only at a raw/FFI boundary.
 
 ### `std::unordered_map<K, V>`
-A hash map implemented with a load-factored array of buckets and linked-list chains.
+A hash map with buckets and chained nodes. `K` must implement `Hashable` and `Eq`.
 
-**Key Methods:**
-- `insert(key, value)`: Inserts or updates a key-value pair.
-- `get_ptr(key)`: Returns a pointer to the value, or `null` if not found.
-- `contains(key)`: Returns `true` if the key exists.
-- `erase(key)`: Removes the pair and returns `true` if it existed.
-- `iterator()`: Returns an iterator for manual traversal.
+**Key methods:**
+- `insert(key, value)`: Inserts a pair, or updates the value when the key already exists.
+- `get(key : &K) : Option<&V>`: Safe lookup.
+- `get_ptr(key : &K) : *mut V`: Raw lookup; `null` when the key is missing.
+- `contains(key : &K)`: Returns `true` if the key exists.
+- `erase(key : &K) : bool`: Removes the pair and returns whether it existed.
+- `iterator()`: Manual traversal over key/value entries.
+- `size()` / `empty()`.
+
+`std::ordered_map<K, V>` has the same interface but preserves insertion order.
 
 ### `std::string` & `std::string_view`
-- **`string`**: Owning, growable UTF-8 string with SSO (Short String Optimization).
+- **`string`**: Owning, growable UTF-8 string with short string optimization (SSO).
 - **`string_view`**: Non-owning reference to a character buffer.
+- **`str`**: A borrowed view that is guaranteed to be valid UTF-8, made with `std::str.make_view` or `std::str.make_string`.
+
+See [Strings & Views](string.md) for the full API.
 
 ## Specialized Strings
 
 ### `std::os_string`
-Wraps platform-native strings (e.g., `wchar_t` on Windows, `char` on Linux). Essential for interacting with the operating system's file system and environment variables.
+Wraps platform-native strings (`char` on Linux, wide characters on Windows). Used when talking to the operating system, for example paths and environment variables.
 
 ### `std::u16_string`
-A specialized string for UTF-16 data, common in Windows APIs and some networking protocols.
+A string of UTF-16 code units, for Windows APIs and some network protocols.
 
-## The Stream System
+## Formatting and Streams
 
-Chemical uses a powerful interface-based `Stream` system for input and output.
+Chemical formats values through the `core::stream::Stream` interface: a type can be printed when it provides the stream write methods (or its own `stream` method). `std` ships `CommandLineStream` for the console and `StringStream` for building a `string`.
 
-```ch
-public interface Stream {
-    func writeStr(&self, value : *char, length : ubigint);
-    func writeInt(&self, value : int);
-    // ... handles all primitive types
-}
-```
+### Print Functions
 
-### Global Print Functions
-The `std` module provides `print` and `println` which use a `CommandLineStream` by default. These support **interpolation** for any type that implements a corresponding write method.
+`print`, `println`, `eprint` and `eprintln` write to standard output or standard error. They accept an *expressive string*: a plain literal or an interpolated string written in backticks.
 
 ```ch
 import std
 
 var x = 42
-std.println("The value is ${x}"); // Automatic interpolation
+println(`The value is ${x}`)   // interpolation
+println("A plain literal")     // no interpolation
+```
+
+Interpolation supports a format spec after a colon:
+
+```ch
+var n = 255
+println(`hex=${n:x}`)   // hex=ff
+```
+
+Use `try_print`, `try_println`, `try_eprint` or `try_eprintln` when you need the I/O error instead of best-effort output.
+
+You can format into a string directly:
+
+```ch
+var buf = std::string()
+var sink = std::StringStream { str : &mut buf }
+sink.writeSigned(-42 as bigint, 0u64)
+println(`buf=${buf}`)
 ```
 
 ## Error Handling
 
 ### `std::Option<T>` & `std::Result<T, E>`
-These are variants used for safe value propagation without nulls or exceptions.
+
+`Option<T>` is a variant with `Some(value)` and `None()`. `Result<T, E>` is a variant with `Ok(value)` and `Err(error)`. Both avoid nulls and exceptions.
 
 ```ch
-// Result unwrapping
-var val = risk_call() else return err
+func may_fail() : std::Result<int, int> {
+    return std::Result.Ok<int, int>(10)
+}
+
+func find_value() : std::Option<int> {
+    return std::Option.Some<int>(3)
+}
+
+public func main() {
+    var result = may_fail()
+    var Ok(value) = result else return
+    println(`value=${value}`)
+
+    var maybe = find_value()
+    if(maybe.is_some()) {
+        var Some(found) = maybe else return
+        println(`found=${found}`)
+    }
+}
 ```
+
+Useful methods: `is_some()` / `is_none()` on `Option`, `is_ok()` / `is_err()` on `Result`, and `Option.unwrap_or(default)`.
 
 ## System & Diagnostics
 
 ### `panic(message : *char)`
-Halts execution immediately. Chemical's panic is **location-aware**; it automatically captures and prints the file, line, and character where the panic was called.
+Aborts execution immediately; there is no unwinding. The call site's file, line and column are captured automatically and printed with the message.
 
 ```ch
-panic("Critical Failure!"); 
-// Output: panic with message 'Critical Failure!' at 'src/main.ch:12:5'
+func stop_here() {
+    panic("Critical Failure!")
+}
 ```
 
-### Memory Management
-- `malloc` / `free`: Bare-metal heap allocation (C-interop).
-- `dealloc`: A keyword/intrinsic for safe, typed deallocation.
+Because panics abort, use `Result` for recoverable errors. Bounds failures and allocation failure also abort. Signed integer overflow aborts only when you compile with `--overflow-checks` (off by default).
 
----
+### Memory Management
+- `malloc` / `realloc` / `free`: C-compatible heap allocation (requires `unsafe`).
+- `dealloc`: The typed deallocation intrinsic used by library code.
