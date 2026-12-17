@@ -18,71 +18,113 @@ struct Robot {
 // Implementing the interface
 impl Speaker for Robot {
     func say_hi(&self) {
-        printf("Beep boop, I am Robot %d\n", self.id)
+        println(`Beep boop, I am Robot ${self.id}`)
     }
+}
+
+public func main() : int {
+    var r = Robot { id : 1 }
+    r.say_hi()
+    return 0
 }
 ```
 
 ## Implementation Patterns
 
-When you implement an interface using `impl` or by adding it to inheritance list, You must implement all its methods
-at once, otherwise compiler would throw the error for missing methods.
+When you implement an interface using `impl`, or by adding it to the inheritance list, you must implement all its methods at once. Otherwise the compiler reports the missing methods.
 
-### Using `impl` Blocks
+### Using impl Blocks
 
 The most common way to implement an interface:
 
 ```ch
-impl Speaker for Robot {
-    func say_hi(&self) {
-        printf("Hello from Robot %d\n", self.id)
+interface Greeter {
+    func hello(&self) : int
+}
+
+struct Widget {
+    var id : int
+}
+
+impl Greeter for Widget {
+    func hello(&self) : int {
+        println(`Hello from Widget ${self.id}`)
+        return self.id
     }
 }
 ```
 
 ### Nested Implementation
 
-You can also implement interfaces directly when defining a struct
+You can also implement interfaces directly when defining a struct:
 
 ```ch
+interface Speaker {
+    func say_hi(&self)
+}
+
 struct Dog {
-    var name : *char
-    
+    var name : std::string_view
+
     impl Speaker for Dog {
         func say_hi(&self) {
-            printf("Woof! I'm %s\n", name)
-        }    
+            println(`Woof! I'm ${self.name}`)
+        }
     }
-    
 }
 ```
 
-The reason this syntax exists, is because chemical at the moment does not support generic impl declarations, For example
-You cannot write
+### Generic Implementations
+
+Generic impls are supported. Write the generic parameters after `impl`, and the concrete arguments on the interface and the type:
 
 ```ch
-// ❌ This is invalid
-interface Animal<T> {}
-struct Dog<T> {}
-impl <T> Animal<T> for Dog<T> {}
-```
+interface Animal<T> {
+    func name(&self) : T
+}
 
-You can do this however
-
-```ch
-interface Animal<T> {}
 struct Dog<T> {
-    // shared T generic parameter
-    // implementation is instantiated (monomorphized) when the struct is.
-    impl Animal<T> for Dog<T> {}
+    var tag : T
+}
+
+impl <T> Animal<T> for Dog<T> {
+    func name(&self) : T {
+        return self.tag
+    }
+}
+
+public func main() : int {
+    var d = Dog<int> { tag : 7 }
+    println(`${d.name()}`)
+    return 0
 }
 ```
 
-## Static Interfaces (`@static`)
+The same implementation can be written inside the struct, where it shares the struct's generic parameter:
+
+```ch
+interface Animal<T> {
+    func name(&self) : T
+}
+
+struct Dog<T> {
+    var tag : T
+
+    impl Animal<T> for Dog<T> {
+        func name(&self) : T {
+            return self.tag
+        }
+    }
+}
+```
+
+The nested form is instantiated (monomorphized) together with the struct.
+
+## Static Interfaces
 
 Static interfaces are resolved at compile time. They behave like C function declarations.
 
-Static interfaces can only be implemented once. Compiler throws an error if it finds multiple implementations for a static interface. 
+Static interfaces can only be implemented once. The compiler throws an error if it finds multiple implementations for a static interface.
 
 ### When to Use Static Interfaces
 
@@ -99,6 +141,7 @@ interface Adder {
 struct Number {
     var value : int
 }
+
 impl Adder for Number {
     func add(&self, other : int) : int {
         return value + other
@@ -111,6 +154,21 @@ impl Adder for Number {
 Static interface methods are called directly without virtual dispatch:
 
 ```ch
+@static
+interface Adder {
+    func add(&self, other : int) : int
+}
+
+struct Number {
+    var value : int
+}
+
+impl Adder for Number {
+    func add(&self, other : int) : int {
+        return value + other
+    }
+}
+
 func do_add(obj : &Adder, val : int) : int {
     return obj.add(val)  // Direct call, no vtable lookup
 }
@@ -118,7 +176,7 @@ func do_add(obj : &Adder, val : int) : int {
 
 ### Extension Functions on Static Interfaces
 
-You can add extension functions to static interfaces, but not on normal interfaces:
+You can add extension functions to static interfaces, but not to normal interfaces:
 
 ```ch
 @static
@@ -132,98 +190,179 @@ func (s : &Summer) triple_sum() : int {
 }
 ```
 
-## Dynamic Dispatch (`dyn`)
+## Dynamic Dispatch
 
-When you need to store different types that implement the same interface in a single list or pass them around without knowing their exact type at compile time, you use **Dynamic Dispatch**.
+When you need to store different types that implement the same interface in a single list, or pass them around without knowing their exact type at compile time, use **Dynamic Dispatch**.
 
 ### Creating Dynamic Objects
 
 Use the `dyn` keyword to create a **fat pointer**:
 
 ```ch
-var r = Robot { id : 1 }
-var s : dyn Speaker = dyn<Speaker>(r)
+interface Speaker {
+    func say_hi(&self)
+}
 
-s.say_hi()  // Dynamic dispatch via vtable
+struct Robot {
+    var id : int
+}
+
+impl Speaker for Robot {
+    func say_hi(&self) {
+        println(`Beep boop, I am Robot ${self.id}`)
+    }
+}
+
+public func main() : int {
+    var r = Robot { id : 1 }
+    var s : dyn Speaker = dyn<Speaker>(r)
+
+    s.say_hi()  // Dynamic dispatch via vtable
+    return 0
+}
 ```
 
 ### Fat Pointer Layout
 
 A `dyn Interface` type is a fat pointer consisting of:
+
 1. A pointer to the object instance
 2. A pointer to the vtable (the interface implementation)
 
-This is essentially `16 bytes` on 64-bit systems (two pointers).
+This is `16 bytes` on 64-bit systems (two pointers).
 
 ### Using Dynamic Objects in Functions
 
 ```ch
+interface Speaker {
+    func say_hi(&self)
+}
+
+struct Robot {
+    var id : int
+}
+
+impl Speaker for Robot {
+    func say_hi(&self) {
+        println(`Beep boop, I am Robot ${self.id}`)
+    }
+}
+
 func make_speak(speaker : dyn Speaker) {
     speaker.say_hi()
 }
 
-var robot = Robot { id : 42 }
-make_speak(dyn<Speaker>(robot))
+public func main() : int {
+    var robot = Robot { id : 42 }
+    make_speak(dyn<Speaker>(robot))
+    return 0
+}
 ```
 
 ### Dynamic Objects as Return Values
 
-dynamic objects are just references and become invalid as soon as the original object dies so should be used carefully.
+A `dyn` value is a non-owning view. Returning one is allowed only when it points at storage that outlives the call, such as a caller-owned reference:
 
 ```ch
-func create_speaker(robot_mode : bool) : dyn Speaker {
-    if (robot_mode) {
-        return dyn<Speaker>(Robot { id : 1 })
-    } else {
-        return dyn<Speaker>(Dog { name : "Buddy" })
+interface Speaker {
+    func say_hi(&self)
+}
+
+struct Robot {
+    var id : int
+}
+
+impl Speaker for Robot {
+    func say_hi(&self) {
+        println(`Beep boop, I am Robot ${self.id}`)
     }
+}
+
+func as_speaker(r : &Robot) : dyn Speaker {
+    return dyn<Speaker>(*r)
+}
+
+public func main() : int {
+    var robot = Robot { id : 7 }
+    var speaker = as_speaker(&robot)
+    speaker.say_hi()
+    return 0
 }
 ```
 
+Returning a `dyn` view of a temporary or local is rejected (see below).
+
 ### Dynamic Objects in Structs
 
-It's basically storing a reference, Be careful to not create a dangling reference.
+Storing a `dyn` value is basically storing a reference. Be careful not to create a dangling reference.
 
 ```ch
+interface Speaker {
+    func say_hi(&self)
+}
+
+struct Robot {
+    var id : int
+}
+
+impl Speaker for Robot {
+    func say_hi(&self) {
+        println(`Beep boop, I am Robot ${self.id}`)
+    }
+}
+
 struct SpeakerContainer {
     var speaker : dyn Speaker
 }
 
-var container = SpeakerContainer {
-    speaker : dyn<Speaker>(Robot { id : 10 })
+public func main() : int {
+    var robot = Robot { id : 10 }
+    var container = SpeakerContainer { speaker : dyn<Speaker>(robot) }
+    container.speaker.say_hi()
+    return 0
 }
-container.speaker.say_hi()
 ```
 
-### Safety & Lifetimes
+### Safety and Lifetimes
 
 > [!CAUTION]
-> Dynamic interface pointers (`dyn`) are powerful but require care. If the underlying object is deallocated or goes out of scope while a `dyn` pointer still exists, calling methods on it will result in a **crash or undefined behavior**.
+> A `dyn` value does not own the object it points at. It is a two-word borrowed view: the object must stay alive for as long as the `dyn` value is used.
+
+The compiler's borrow checker tracks `dyn` views. Two mistakes are rejected at compile time:
+
+- Returning a `dyn` view of a local or temporary (`SAFE-LIFE-001`).
+- Letting a `dyn` view outlive the storage it refers to (`SAFE-LIFE-002`).
+
+So you no longer get a dangling pointer silently; you must keep the referent alive.
+
+**Safe Pattern**: allocate on the heap when the object must outlive the current scope:
 
 ```ch
-var s : dyn Speaker
-{
-    var r = Robot { id : 99 }
-    s = dyn<Speaker>(r)
+interface Speaker {
+    func say_hi(&self)
 }
-// s.say_hi() // DANGEROUS! r has been destroyed.
-```
 
-> [!WARNING]
-> The Chemical compiler is currently in **pre-alpha**. There is **no lifetime checking** to prevent dangling `dyn` references. You must manually ensure object lifetime exceeds the lifetime of any `dyn` pointers.
+struct Robot {
+    var id : int
+}
 
-**Safe Pattern**: Allocate on the heap to extend lifetime:
+impl Speaker for Robot {
+    func say_hi(&self) {
+        println(`Beep boop, I am Robot ${self.id}`)
+    }
+}
 
-```ch
-unsafe {
-    var robot_ptr = new Robot { id : 100 }
-    var speaker : dyn Speaker = dyn<Speaker>(*robot_ptr)
-    
-    // Use speaker...
-    speaker.say_hi()
-    
-    // Clean up when done
-    delete robot_ptr
+public func main() : int {
+    unsafe {
+        var robot_ptr = new Robot { id : 100 }
+        var speaker : dyn Speaker = dyn<Speaker>(*robot_ptr)
+
+        speaker.say_hi()
+
+        // Clean up when done
+        delete robot_ptr
+    }
+    return 0
 }
 ```
 
@@ -232,12 +371,12 @@ unsafe {
 A single struct can implement as many interfaces as needed:
 
 ```ch
-interface Printable {
-    func print(&self)
+interface Speaker {
+    func say_hi(&self)
 }
 
-interface Serializable {
-    func serialize(&self) : *char
+interface Printable {
+    func print(&self)
 }
 
 struct MultiTool {
@@ -246,13 +385,13 @@ struct MultiTool {
 
 impl Speaker for MultiTool {
     func say_hi(&self) {
-        printf("Hi from MultiTool\n")
+        println("Hi from MultiTool")
     }
 }
 
 impl Printable for MultiTool {
     func print(&self) {
-        printf("MultiTool: %d\n", data)
+        println(`MultiTool: ${self.data}`)
     }
 }
 ```
@@ -262,26 +401,33 @@ impl Printable for MultiTool {
 When a struct inherits from another struct, it can implement different interfaces at each level:
 
 ```ch
+interface Speaker {
+    func say_hi(&self)
+}
+
+interface Printable {
+    func print(&self)
+}
+
 struct Animal {
     var age : int
 }
 
 impl Speaker for Animal {
     func say_hi(&self) {
-        printf("Animal sound\n")
+        println("Animal sound")
     }
 }
 
 struct Dog : Animal {
-    var name : *char
+    var name : std::string_view
 }
 
-// Dog inherits Speaker implementation from Animal
+// Dog inherits Speaker from Animal
 // But can also implement additional interfaces
 impl Printable for Dog {
     func print(&self) {
-        printf("Dog: %s, age %d\n", name, age)
+        println(`Dog: ${self.name}, age ${self.age}`)
     }
 }
 ```
-

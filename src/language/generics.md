@@ -11,7 +11,10 @@ struct Box<T> {
     var item : T
 }
 
-var int_box = Box<int> { item : 42 }
+public func main() : int {
+    var int_box = Box<int> { item : 42 }
+    return 0
+}
 ```
 
 ## Generic Functions
@@ -23,11 +26,14 @@ func <T, K, R> sum(a : T, b : K) : R {
     return (a + b) as R
 }
 
-// Usage - types are inferred from arguments
-var result = sum(10, 20)  // Returns 30
+public func main() : int {
+    // R only appears in the return type, so it must be given explicitly.
+    var result = sum<int, int, int>(10, 20)
 
-// Explicit type parameters when needed
-var long_result = sum<long, long, long>(20, 30)
+    // Explicit type parameters when needed
+    var long_result = sum<long, long, long>(20, 30)
+    return 0
+}
 ```
 
 ## Generic Structs
@@ -38,14 +44,17 @@ Structs can have multiple generic type parameters:
 struct PairGen<T, U, V> {
     var a : T
     var b : U
-    
+
     func add(&self) : V {
         return (a + b) as V
     }
 }
 
-var p = PairGen<int, int, int> { a : 10, b : 12 }
-var sum = p.add()  // Returns 22
+public func main() : int {
+    var p = PairGen<int, int, int> { a : 10, b : 12 }
+    var sum = p.add()
+    return 0
+}
 ```
 
 ### Generic Methods on Structs
@@ -56,30 +65,15 @@ Generic structs can contain methods, and methods themselves can introduce additi
 struct GenericStruct<T, U> {
     var value1 : T
     var value2 : U
-    
+
     func <V> generic_method(param : V) : V {
         return param
     }
 }
 ```
 
-### Storing Generic Structs
-
-Generic structs can be stored in other structs:
-
-```ch
-@direct_init
-struct Container {
-    var pair : PairGen<short, short, short>
-    
-    @make
-    func make() {
-        return {
-            pair : PairGen<short, short, short> { a : 33, b : 10 }
-        }
-    }
-}
-```
+> [!NOTE]
+> A generic method declared on a generic struct can't be called yet: the compiler loses the struct's generic parameter. Until this is fixed, declare generic methods on non-generic structs.
 
 ## Default Type Parameters
 
@@ -94,15 +88,18 @@ func <T, R = int> convert(value : T) : R {
 // Struct with default type parameter
 struct GenStructDef<T = long> {
     var value : T
-    
+
     func test(&self) : bool {
         return T is long
     }
 }
 
-// Using defaults (empty angle brackets)
-var s = GenStructDef<> { value : 10 }
-// Equivalent to GenStructDef<long> { value : 10 }
+public func main() : int {
+    // Using defaults (empty angle brackets)
+    var s = GenStructDef<> { value : 10 }
+    // Equivalent to GenStructDef<long> { value : 10 }
+    return 0
+}
 ```
 
 When a function argument provides enough information, the inferred type takes precedence over the default:
@@ -112,25 +109,42 @@ func <T = short> give_me_size() : T {
     if(T is short) { return 2 } else if(T is int) { return 4 } else { return 8 }
 }
 
-// If result is assigned to an int, T is inferred as int (not default short)
-var result : int = give_me_size()  // Returns 4
+public func main() : int {
+    // If result is assigned to an int, T is inferred as int (not default short)
+    var result : int = give_me_size()
+    return 0
+}
 ```
 
-## Generic Dispatch & Constraints
+## Generic Dispatch and Constraints
 
-You can constrain a generic type to only those that implement a specific interface.
+You can constrain a generic type to only those that implement a specific interface. The constraint goes after the parameter (`<T : Printable>`) or in a `where` clause (`where T : Printable`).
 
 ```ch
 interface Printable {
     func print(&self)
 }
 
+struct Item {
+    var n : int
+}
+
+impl Printable for Item {
+    func print(&self) { println(`item ${self.n}`) }
+}
+
 func <T : Printable> print_item(item : &T) {
     item.print()
 }
+
+public func main() : int {
+    var it = Item { n : 5 }
+    print_item(&it)
+    return 0
+}
 ```
 
-## Conditional Compilation with `is`
+## Conditional Compilation with is
 
 The `if (T is Type)` construct allows the compiler to choose different code paths based on the concrete type provided for a generic parameter. This is similar to C++ `if constexpr`.
 
@@ -175,16 +189,16 @@ Type checks work inside generic struct methods:
 ```ch
 struct TypeChecker<T> {
     func get_integer() : T {
-        if(T is char || T is uchar) { 
-            return 1 
-        } else if(T is short || T is ushort) { 
-            return 2 
-        } else if(T is int || T is uint) { 
-            return 4 
-        } else if(T is bigint || T is ubigint) { 
-            return 8 
-        } else { 
-            return 0 
+        if(T is char || T is uchar) {
+            return 1
+        } else if(T is short || T is ushort) {
+            return 2
+        } else if(T is int || T is uint) {
+            return 4
+        } else if(T is bigint || T is ubigint) {
+            return 8
+        } else {
+            return 0
         }
     }
 }
@@ -200,18 +214,25 @@ variant Option<T> {
     None()
 }
 
-var opt = Option.Some<int>(10)
-
-// Multi-parameter generic variant
 variant Result<T, E> {
     Ok(value : T)
     Err(error : E)
+}
+
+public func main() : int {
+    var opt = Option.Some<int>(10)
+    return 0
 }
 ```
 
 ### Pattern Matching with Generic Variants
 
 ```ch
+variant Option<T> {
+    Some(value : T)
+    None()
+}
+
 func get_value(opt : Option<int>) : int {
     switch(opt) {
         Some(value) => return value
@@ -232,8 +253,8 @@ interface GenAddInterface<Output, Rhs = Self> {
 struct Point {
     var a : int
     var b : int
-
 }
+
 impl GenAddInterface<Point, Point> for Point {
     func add(&self, rhs : Point) : Point {
         return Point {
@@ -249,13 +270,20 @@ impl GenAddInterface<Point, Point> for Point {
 You can define extension functions for generic structs:
 
 ```ch
-func <T, U, V> (pair : &PairGen<T, U, V>) ext_div() : V {
-    return pair.a / pair.b
+struct PairGen<T, U, V> {
+    var a : T
+    var b : U
 }
 
-// Usage
-var p = PairGen<short, short, short> { a : 56, b : 7 }
-var result = p.ext_div<short, short, short>()  // Returns 8
+func <T, U, V> (pair : &PairGen<T, U, V>) ext_div() : V {
+    return (pair.a as V) / (pair.b as V)
+}
+
+public func main() : int {
+    var p = PairGen<short, short, short> { a : 56, b : 7 }
+    var result = p.ext_div<short, short, short>()  // 8
+    return 0
+}
 ```
 
 ## Generics in Namespaces
@@ -266,7 +294,7 @@ Generic types work within namespaces:
 namespace gen_container {
     struct ContainedGen<T> {
         var x : T
-        
+
         func size(&self) : int {
             if(T is short) { return 2 }
             else if(T is int) { return 4 }
@@ -276,8 +304,10 @@ namespace gen_container {
     }
 }
 
-// Access via namespace
-var x = gen_container::ContainedGen<int> { x : 10 }
+public func main() : int {
+    var x = gen_container::ContainedGen<int> { x : 10 }
+    return 0
+}
 ```
 
 ## Comptime Functions in Generic Contexts
@@ -296,10 +326,13 @@ func <T> gen_wrap_comptime() : int {
     return comptime_func<T>()
 }
 
-// Each call produces different results
-gen_wrap_comptime<short>()   // Returns 2
-gen_wrap_comptime<int>()     // Returns 4
-gen_wrap_comptime<bigint>()  // Returns 8
+public func main() : int {
+    // Each call produces different results
+    var a = gen_wrap_comptime<short>()   // 2
+    var b = gen_wrap_comptime<int>()     // 4
+    var c = gen_wrap_comptime<bigint>()  // 8
+    return 0
+}
 ```
 
 ## Lambda Functions in Generic Containers
@@ -321,4 +354,3 @@ func <T> gen_lamb_with_param() : T {
     return lamb(93837)
 }
 ```
-

@@ -17,12 +17,15 @@ public func add(a : int, b : int) : int {
 Functions can have default values for parameters. When a parameter has a default value, it becomes optional when calling the function.
 
 ```ch
-func greet(name : *char = "World") {
-    printf("Hello, %s!\n", name)
+func greet(name : std::string_view = "World") {
+    println(`Hello, ${name}!`)
 }
 
-greet()         // Prints: Hello, World!
-greet("Alice")  // Prints: Hello, Alice!
+public func main() : int {
+    greet()         // Prints: Hello, World!
+    greet("Alice")  // Prints: Hello, Alice!
+    return 0
+}
 ```
 
 ### Default Parameters in Functions
@@ -32,8 +35,11 @@ func give_me_the_default_value(value : int = 832) : int {
     return value
 }
 
-give_me_the_default_value()     // Returns 832
-give_me_the_default_value(100)  // Returns 100
+public func main() : int {
+    println(`${give_me_the_default_value()}`)     // 832
+    println(`${give_me_the_default_value(100)}`)  // 100
+    return 0
+}
 ```
 
 ### Default Parameters in Struct Methods
@@ -47,9 +53,12 @@ struct Calculator {
     }
 }
 
-var calc = Calculator {}
-calc.add(5)      // Returns 15 (5 + default 10)
-calc.add(5, 20)  // Returns 25 (5 + 20)
+public func main() : int {
+    var calc = Calculator {}
+    println(`${calc.add(5)}`)      // 15 (5 + default 10)
+    println(`${calc.add(5, 20)}`)  // 25 (5 + 20)
+    return 0
+}
 ```
 
 > [!NOTE]
@@ -57,33 +66,37 @@ calc.add(5, 20)  // Returns 25 (5 + 20)
 
 ## Function Pointers
 
-A basic function type refers to a pure function pointer. These **cannot capture** variables from their surrounding scope.
+A basic function type refers to a pure function pointer. These **cannot capture** variables from their surrounding scope. A lambda must be created inside a function body.
 
 ```ch
-var my_ptr : () => void = () => {
-    printf("I am a simple function pointer\n");
+func use_function_pointer() {
+    var my_ptr : () => void = () => {
+        println("I am a simple function pointer")
+    }
+    my_ptr()
 }
 ```
 
-## Capturing with `std::function`
+Parameter names are required in a function type: write `(a : int) => int`, not `(int) => int`.
 
-To capture variables from the environment (closures), you must use the `std::function` type. The capture occurs within the `||` block.
+## Capturing with std::function
 
-**Only `std::function` can have capturing lambdas.**
+To capture variables from the environment (closures), you must use the `std::function` type. The capture list goes between `|` and `|` before the parameter list.
+
+**Only `std::function` can hold capturing lambdas.**
 
 ```ch
-import std
-
-func create_counter() : std::function<() => int> {
-    var count = 0
-    
-    // Capturing 'count' via ||
-    var f : std::function<() => int> = |count| () => { 
-        count = count + 1
-        return count
+func make_adder(base : int) : std::function<(n : int) => int> {
+    // 'base' is captured by value
+    return |base| (n : int) => {
+        return base + n
     }
-    
-    return f
+}
+
+public func main() : int {
+    var add_ten = make_adder(10)
+    println(`${add_ten(5)}`)  // 15
+    return 0
 }
 ```
 
@@ -94,36 +107,47 @@ func create_counter() : std::function<() => int> {
 Copies the variable's value at the time of lambda creation:
 
 ```ch
-var temp = 11
-var fn : std::function<() => int> = |temp|() => {
-    return temp  // Uses the copied value
+func value_capture() : int {
+    var temp = 11
+    var fn : std::function<() => int> = |temp|() => {
+        return temp  // Uses the copied value
+    }
+    return fn()
 }
 ```
 
+The copy is read-only inside the lambda: assigning to a value-captured variable is not supported.
+
 #### Reference Capture (`|&var|`)
 
-Captures a read-only reference to the original variable:
+Captures a read-only reference to the original variable. Because the compiler cannot yet track the referent's lifetime through the capture, creating a reference capture requires an `unsafe` boundary:
 
 ```ch
-var temp = 434
-var result = take_cap_func(|&temp|() => {
-    return *temp  // Must dereference to access value
-})
+func reference_capture() : int {
+    var temp = 434
+    var fn : std::function<() => int> = unsafe(|&temp|() => {
+        return *temp  // Must dereference to access the value
+    })
+    return fn()
+}
 ```
 
-If you capture anything by reference, and the original dies, accessing it through the reference would result in a memory exception
+If you capture anything by reference and the original dies first, accessing it through the reference would be a memory error. Keep the original alive for as long as the closure is used.
 
 #### Mutable Reference Capture (`|&mut var|`)
 
 Captures a mutable reference, allowing modification:
 
 ```ch
-var temp = 0
-take_cap_func(|&mut temp|() => {
-    *temp = 121  // Modifies the original variable
-    return 0
-})
-// temp is now 121
+func mutable_reference_capture() : int {
+    var temp = 0
+    var fn : std::function<() => int> = unsafe(|&mut temp|() => {
+        *temp = 121  // Modifies the original variable
+        return 0
+    })
+    fn()
+    return temp  // 121
+}
 ```
 
 ### Multiple Captures
@@ -134,24 +158,27 @@ Capture multiple variables in a single lambda:
 func wrap_cap_lamb(ptr : *mut int, fn : std::function<() => int>) : std::function<() => void> {
     return |ptr, fn|() => {
         var result = fn()
-        *ptr = result
+        unsafe { *ptr = result }
     }
 }
 ```
 
 ### Implicit Conversion
-You can assign a capturing lambda directly to a `std::function`. The compiler provides an implicit constructor that wraps the lambda into a capturing object.
+
+You can assign a capturing lambda directly to a `std::function`. The compiler wraps the lambda into a capturing object automatically.
 
 ```ch
-var factor = 2
-// Implicitly converted to std::function because of variable capture
-var multiplier : std::function<(int) => int> = |factor| (n) => {
-    return n * factor
+func implicit_conversion() : int {
+    var factor = 2
+    var multiplier : std::function<(n : int) => int> = |factor| (n : int) => {
+        return n * factor
+    }
+    return multiplier(21)
 }
 ```
 
 > [!IMPORTANT]
-> If you attempt to capture variables `|x|` in a lambda assigned to a raw function pointer `(int) => int`, the compiler will issue an error.
+> If you attempt to capture variables `|x|` in a lambda assigned to a raw function pointer `(a : int) => int`, the compiler will issue an error.
 
 ## Capturing Lambdas with Parameters
 
@@ -162,28 +189,38 @@ func take_cap_func(fun : std::function<(a : int) => int>) : int {
     return fun(256)
 }
 
-// No capture
-const arg = take_cap_func(||(a : int) => {
-    return a * 2
-})
+public func main() : int {
+    // No capture
+    const arg = take_cap_func(||(a : int) => {
+        return a * 2
+    })
 
-// With capture
-var x = 100
-const arg2 = take_cap_func(|x|(a : int) => {
-    return a + x
-})
+    // With capture
+    var x = 100
+    const arg2 = take_cap_func(|x|(a : int) => {
+        return a + x
+    })
+    return 0
+}
 ```
 
 ### Automatic Dereference in Indexing
 
-When a captured reference is used in an index operation, it's automatically dereferenced:
+When a captured reference is used in an index operation, it is automatically dereferenced. The call still needs the `unsafe` boundary of the reference capture:
 
 ```ch
-var index = 0
-const arg = take_cap_func(|&mut index|(a : int) => {
-    var arr = [ 8323, 23485 ]
-    return arr[index]  // index is automatically dereferenced
-})
+func take_cap_func(fun : std::function<(a : int) => int>) : int {
+    return fun(256)
+}
+
+public func main() : int {
+    var index = 0
+    const arg = unsafe(take_cap_func(|&mut index|(a : int) => {
+        var arr = [ 8323, 23485 ]
+        return arr[index]  // index is automatically dereferenced
+    }))
+    return 0
+}
 ```
 
 ## Capturing Structs
@@ -193,15 +230,22 @@ const arg = take_cap_func(|&mut index|(a : int) => {
 Capture a struct by reference to call methods on it:
 
 ```ch
+func take_cap_func(fun : std::function<() => int>) : int {
+    return fun()
+}
+
 struct MyStruct {
     var value : int
     func double(&self) : int { return value * 2 }
 }
 
-var s = MyStruct { value : 92 }
-var result = take_cap_func(|&mut s|() => {
-    return s.double()  // Methods work on captured structs
-})
+public func main() : int {
+    var s = MyStruct { value : 92 }
+    var result = unsafe(take_cap_func(|&mut s|() => {
+        return s.double()  // Methods work on captured structs
+    }))
+    return 0
+}
 ```
 
 ### By Pointer
@@ -209,12 +253,23 @@ var result = take_cap_func(|&mut s|() => {
 Capture a struct pointer to access methods:
 
 ```ch
-var s = new MyStruct { value : 32 }
-var result = take_cap_func(|s|() => { 
-    return s.double() 
-})
-// destruct + free
-delete s
+func take_cap_func(fun : std::function<() => int>) : int {
+    return fun()
+}
+
+struct MyStruct {
+    var value : int
+    func double(&self) : int { return value * 2 }
+}
+
+public func main() : int {
+    var s = new MyStruct { value : 32 }
+    var result = take_cap_func(|s|() => {
+        return unsafe(s.double())
+    })
+    unsafe { delete s }
+    return 0
+}
 ```
 
 ### Nested Member Access
@@ -222,12 +277,27 @@ delete s
 Access nested struct members through captured pointers:
 
 ```ch
-struct Container { var value : MyStruct }
+func take_cap_func(fun : std::function<() => int>) : int {
+    return fun()
+}
 
-var container = new Container { value : MyStruct { value : 33 } }
-var result = take_cap_func(|container|() => { 
-    return container.value.double() 
-})
+struct MyStruct {
+    var value : int
+    func double(&self) : int { return value * 2 }
+}
+
+struct Container {
+    var value : MyStruct
+}
+
+public func main() : int {
+    var container = new Container { value : MyStruct { value : 33 } }
+    var result = take_cap_func(|container|() => {
+        return unsafe(container.value.double())
+    })
+    unsafe { delete container }
+    return 0
+}
 ```
 
 ## Passing Functions
@@ -235,7 +305,6 @@ var result = take_cap_func(|container|() => {
 When designing APIs, use `std::function` if you want to allow users to pass closures. Use raw function pointers only if you want to enforce zero-allocation, non-capturing callbacks (similar to C).
 
 ```ch
-// API that supports closures
 func do_something(callback : std::function<() => void>) {
     callback()
 }
@@ -243,9 +312,9 @@ func do_something(callback : std::function<() => void>) {
 
 ## Extension Functions
 
-Extension functions allow you to add new functionality to existing structs, variants, or interfaces without modifying their original definition. They are defined by specifying the receiver type in parentheses before the function name.
+Extension functions add new functionality to existing structs, variants, interfaces, or unions without modifying their original definition. They are defined by putting the receiver in parentheses before the function name.
 
-**Extension functions can only be defined on references to structs/variants/unions.**
+**Extension functions can only be defined on references to structs, variants, unions, or interfaces. Non-generic extension functions on an interface require the interface to be marked `@static`.**
 
 ```ch
 struct Point {
@@ -254,12 +323,15 @@ struct Point {
 }
 
 // Extension function for Point
-func (p : &Point) distance_to_origin() : float {
-    return sqrt((p.x * p.x + p.y * p.y) as float)
+func (p : &Point) distance_squared() : int {
+    return p.x * p.x + p.y * p.y
 }
 
-var pt = Point { x : 3, y : 4 }
-var d = pt.distance_to_origin()  // Calls extension function
+public func main() : int {
+    var pt = Point { x : 3, y : 4 }
+    println(`${pt.distance_squared()}`)  // 25
+    return 0
+}
 ```
 
 ### Extension Functions on Inherited Structs
@@ -280,11 +352,14 @@ struct Vertex : BasePoint {
     var c : int
 }
 
-var v = Vertex {
-    BasePoint : BasePoint { a : 23, b : 8 },
-    c : 2
+public func main() : int {
+    var v = Vertex {
+        BasePoint : BasePoint { a : 23, b : 8 },
+        c : 2
+    }
+    println(`${v.sum()}`)  // 31
+    return 0
 }
-v.sum()  // Works! Returns 31
 ```
 
 ### Generic Extension Functions on Structs
@@ -292,8 +367,12 @@ v.sum()  // Works! Returns 31
 Extension functions can be generic:
 
 ```ch
-struct MyStruct : SomeInterface {
-    // ...
+struct MyStruct {
+    var value : int
+
+    func some_method(&self) : int {
+        return value
+    }
 }
 
 func <T> (thing : &mut MyStruct) ext_func_gen() : int {
@@ -306,10 +385,13 @@ func <T> (thing : &mut MyStruct) ext_func_gen() : int {
     }
 }
 
-var s = MyStruct {}
-s.ext_func_gen<short>()  // Returns 2 + ...
-s.ext_func_gen<int>()    // Returns 4 + ...
-s.ext_func_gen<long>()   // Returns 8 + ...
+public func main() : int {
+    var s = MyStruct { value : 1 }
+    println(`${s.ext_func_gen<short>()}`)  // 3
+    println(`${s.ext_func_gen<int>()}`)    // 5
+    println(`${s.ext_func_gen<long>()}`)   // 9
+    return 0
+}
 ```
 
 ### Generic Extension Functions on Interfaces
@@ -321,25 +403,28 @@ interface Printable {
     func print(&self)
 }
 
-// Extension for any type that implements Printable
 func <T : Printable> (item : &T) print_twice() {
     item.print()
     item.print()
 }
+```
 
-// Extension function that calls interface methods
+Generic extension functions are called like methods: `value.print_twice()`.
+
+Non-generic extension functions can only be added to interfaces marked `@static`:
+
+```ch
+@static
 interface Summer {
     func sum(&self) : int
 }
 
-func <T : Summer> (item : &mut T) sum_twice() : int {
-    return item.sum() * 2
+func (s : &Summer) triple_sum() : int {
+    return s.sum() * 3
 }
 ```
 
-These extension functions are generic, if you want to apply non-generic extensions to interfaces, the interface must be
-static using the `@static` annotation, otherwise compiler would complain. In other words, non-generic extension functions can
-only be added to static interfaces
+Without `@static`, the compiler rejects the extension function and asks you to make the interface static or move the function inside the interface.
 
 ### Extension Functions on Variants
 
@@ -370,4 +455,3 @@ func (d : &Data) is_int() : bool {
     return true  // simplified example
 }
 ```
-
